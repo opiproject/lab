@@ -2,35 +2,54 @@
 
 This device is intended to mold the test traffic between the trafic generators and the devices under test
 
+[Howto upgrade](https://www.arista.com/en/um-eos/eos-standard-upgrades-and-downgrades#prepare_the_switch_for_ssu)
+
 ## HW spec
 
 Arista 7280R, 48x100GbE QSFP and 8x40GbE QSFP+ switch, front to rear air, 2 x AC and 2 x C19-C20 cords
 
 - Part number: Arista DCS-7280CR-48-F
 - Hardware version: 11.01
-- Software image version: 4.20.10M
+- Software image version: 4.32.0F
 
 ```bash
-A100G#show version
+A100G>show version
 Arista DCS-7280CR-48-F
-Hardware version:    11.01
-Serial number:       JPE16491339
-System MAC address:  444c.a897.b5cf
- 
-Software image version: 4.20.10M
-Architecture:           i386
-Internal build version: 4.20.10M-10040268.42010M
-Internal build ID:      5ba83857-5952-4713-b850-6e3c7c79cac3
- 
-Uptime:                 4 weeks, 6 days, 19 hours and 1 minutes
-Total memory:           15992160 kB
-Free memory:            13583756 kB
+Hardware version: 11.01
+Serial number: JPE16491339
+Hardware MAC address: 444c.a897.b5cf
+System MAC address: 444c.a897.b5cf
+
+Software image version: 4.32.0F
+Architecture: i686
+Internal build version: 4.32.0F-36401836.4320F
+Internal build ID: 6217eea5-c8bc-4ca0-a5d9-7f4c1d4f8e78
+Image format version: 3.0
+Image optimization: Sand-4GB
+
+Uptime: 1 week, 5 days, 2 hours and 55 minutes
+Total memory: 16253824 kB
+Free memory: 13076216 kB
 ```
 
 ## Management
 
 - serial port
 - 1G ethernet management port
+
+## Docs
+
+[7280R-DataSheet](https://www.arista.com/assets/data/pdf/Datasheets/7280R-DataSheet.pdf)
+
+## Config
+
+[Config](arista.config)
+
+## Pictures
+
+![front](front.jpg)
+
+![back](back.png)
 
 ## gNMI
 
@@ -40,15 +59,25 @@ configure
 management api gnmi
    transport grpc openmgmt
       port 5900
+   provider eos-native
 ```
 
 and
 
 ```bash
-A100G#show management api gnmi
-Enabled:            Yes
-Server:             running on port 5900, in default VRF
-SSL Profile:        none
+A100G>show management api gnmi
+Octa: enabled
+
+Transport: default
+Enabled: yes
+Server: running on port 5900, in default VRF
+SSL profile: none
+QoS DSCP: none
+Authorization required: no
+Accounting requests: no
+Notification timestamp: last change time
+Listen addresses: ::
+Authentication username priority: x509-spiffe, metadata, x509-common-name
 ```
 
 test
@@ -100,16 +129,76 @@ root@dh1:~# docker run --network host --rm ghcr.io/openconfig/gnmic get --log --
 ]
 ```
 
-## Docs
+eos_native test
 
-[7280R-DataSheet](https://www.arista.com/assets/data/pdf/Datasheets/7280R-DataSheet.pdf)
-
-## Config
-
-[Config](arista.config)
-
-## Pictures
-
-![front](front.jpg)
-
-![back](back.png)
+```bash
+root@mgmt:~# docker run --network host --rm ghcr.io/openconfig/gnmic get --log --username arista --password arista --insecure --address 172.22.1.250 --port 5900 --path 'eos_native:/Kernel/proc/cpu/utilization/total'
+2024/06/26 19:30:55.348744 [gnmic] version=0.37.0, commit=05a3e785, date=2024-05-13T23:27:31Z, gitURL=https://github.com/openconfig/gnmic, docs=https://gnmic.openconfig.net
+2024/06/26 19:30:55.348776 [gnmic] using config file ""
+2024/06/26 19:30:55.348946 [gnmic] sending gNMI GetRequest: prefix='<nil>', path='[origin:"eos_native"  elem:{name:"Kernel"}  elem:{name:"proc"}  elem:{name:"cpu"}  elem:{name:"utilization"}  elem:{name:"total"}]', type='ALL', encoding='JSON', models='[]', extension='[]' to 172.22.1.250
+2024/06/26 19:30:55.349361 [gnmic] creating gRPC client for target "172.22.1.250"
+[
+  {
+    "source": "172.22.1.250",
+    "timestamp": 1719427787116659585,
+    "time": "2024-06-26T18:49:47.116659585Z",
+    "prefix": "eos_native:Kernel/proc/cpu/utilization/total",
+    "updates": [
+      {
+        "Path": "util",
+        "values": {
+          "util": 3
+        }
+      },
+      {
+        "Path": "iowait",
+        "values": {
+          "iowait": 389489
+        }
+      },
+      {
+        "Path": "irq",
+        "values": {
+          "irq": 2413338
+        }
+      },
+      {
+        "Path": "user",
+        "values": {
+          "user": 42695512
+        }
+      },
+      {
+        "Path": "softirq",
+        "values": {
+          "softirq": 1823319
+        }
+      },
+      {
+        "Path": "system",
+        "values": {
+          "system": 4697823
+        }
+      },
+      {
+        "Path": "name",
+        "values": {
+          "name": "total"
+        }
+      },
+      {
+        "Path": "nice",
+        "values": {
+          "nice": 135
+        }
+      },
+      {
+        "Path": "idle",
+        "values": {
+          "idle": 1258337973
+        }
+      }
+    ]
+  }
+]
+```

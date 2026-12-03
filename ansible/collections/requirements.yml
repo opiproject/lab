@@ -3,3 +3,5 @@ collections:
   - community.docker
   - community.general
   - arista.eos
+  - f5networks.f5_modules
+  - dellemc.openmanage

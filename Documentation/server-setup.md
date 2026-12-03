@@ -2,13 +2,34 @@
 
 ## Automation
 
-Then run the [playbook](./ansible) to automate all the lab steps:
+Then run the [playbook](../ansible/site.yml) to automate all the lab steps:
 
 ```bash
-ansible-playbook -i inventory setup.yml
+ansible-playbook -i inventory site.yml
 ```
 
+### Automated OS Installation
+
+Run this [playbook](../ansible/install_os.yml) to automate OS installation on servers.
+
+_Note: This script currently supports only **DELL** servers via iDRAC using [dellemc.openmanage](https://github.com/dell/dellemc-openmanage-ansible-modules). HPE support is coming..._
+
+```bash
+ansible-playbook -i inventory install_os.yml
+```
+
+We have 2 installation options:
+
+* `Official ISO` - only for `RHEL` and `ESXI`, while `UBUNTU` is still a pull request dell/dellemc-openmanage-ansible-modules#784.
+* `Custom ISO` - first prepare an ISO manually as explained in [Ubuntu Autoinstall ISO](auto_install_ubuntu_iso.md) and then call same [playbook](../ansible/install_os.yml)
+
 ## Manual
+
+For more details on iDRAC OS Installation using Virtual media see [iDRAC virtual media install](idrac_os_installation_steps_virtual_media.md).
+
+For more details on iDRAC OS Installation using Remote File Share see [iDRAC remote file share install](idrac_os_installation_steps_network.md).
+
+### Manual OS Installation for Dell iDRAC Systems
 
 * Install Ubuntu[^1] 22.04 x64 on the server. ([ubuntu-22.04.1-live-server-amd64.iso](https://releases.ubuntu.com/22.04/))
   * select all default options (unless otherwise noted bellow)

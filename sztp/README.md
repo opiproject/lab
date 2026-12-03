@@ -2,15 +2,30 @@
 
 Took from <https://github.com/opiproject/sztp>
 
-## Run on Management server
+## Diagram
 
-Start Bootstrap and Web servers from [compose](./docker-compose.yml):
-
-```bash
-docker compose up -d
+```mermaid
+graph LR;
+    DPU[DPU or IPU]
+    Proxy[DHCP Proxy or Relay*]
+    DPU-->Proxy;
+    Proxy-->DHCPServer*;
+    Proxy-->BootstrapServer;
+    Proxy-->FileServer*;
+    Proxy-->DNSServer*;
+    Proxy-->SyslogServer*;
 ```
 
-Add SZTP options to your DHCP server [config](./hardware/mgmt/fs/etc/dhcp/dhcpd.conf), [for example](https://github.com/opiproject/sztp/blob/main/dhcp/dhcpd.conf.template):
+## Run on Management server
+
+Find the correct Bootsrap port:
+
+```bash
+root@mgmt:~# grep SZTPD_SBI_PORT ~/lab/docker-compose.yml
+      SZTPD_SBI_PORT: 8080
+```
+
+Add SZTP options to your DHCP server [config](./hardware/mgmt/fs/etc/dhcp/dhcpd.conf), [for example](https://github.com/opiproject/lab/blob/519485bc141ae8dfcf10e9fb5b844e0fda76c915/hardware/mgmt/fs/etc/dhcp/dhcpd.conf#L14-L15):
 
 ```bash
 $ grep sztp /etc/dhcp/dhcpd.conf
@@ -18,18 +33,25 @@ option sztp-redirect-urls code 143  = text;
 option sztp-redirect-urls "https://bootstrap:8080/restconf/operations/ietf-sztp-bootstrap-server:get-bootstrapping-data";
 ```
 
-Extract certificates from Bootstrap server:
+Generate keys, certificates and server configuration file from template:
 
 ```bash
-docker compose cp bootstrap:/opi.pem /tmp/opi.pem
-docker compose cp bootstrap:/tmp/sztpd-simulator/pki/client/end-entity/my_cert.pem /tmp/opi_cert.pem
-docker compose cp bootstrap:/tmp/sztpd-simulator/pki/client/end-entity/private_key.pem /tmp/opi_private_key.pem
+pushd sztp
+bash ./keys.sh
+bash ./generate.sh
+popd
 ```
 
-Copy extracted certificates to DPUs:
+Start Bootstrap and Web servers from [compose](./docker-compose.yml):
 
 ```bash
-scp /tmp/opi*.pem root@172.22.3.2:/mnt/
+docker compose up -d bootstrap web
+```
+
+Copy extracted keys and certificates to DPUs:
+
+```bash
+scp ./generated-client/opi*.pem root@172.22.3.2:/mnt/
 ```
 
 ## Run on DPUs
@@ -61,8 +83,14 @@ root@bf2:~# grep bootstrap /etc/hosts
 Finally run SZTP agent/client:
 
 ```bash
-docker run --rm -it --network=host -v /mnt/:/mnt \
+docker run --rm -it --network=host \
+  --mount type=bind,source=/mnt,target=/mnt \
+  --mount type=bind,source=/etc/os-release,target=/etc/os-release \
   --mount type=bind,source=${DHCLIENT_LEASE_FILE},target=/var/lib/dhclient/dhclient.leases \
-  ghcr.io/opiproject/opi-sztp-client:main \
-  /opi-sztp-agent daemon --bootstrap-trust-anchor-cert /mnt/opi.pem --device-end-entity-cert /mnt/opi_cert.pem --device-private-key /mnt/opi_private_key.pem
+  ghcr.io/opiproject/opi-sztp-client:v0.2.0 \
+  /opi-sztp-agent daemon \
+  --bootstrap-trust-anchor-cert /mnt/opi.pem \
+  --device-end-entity-cert /mnt/opi_cert.pem \
+  --device-private-key /mnt/opi_private_key.pem \
+  --serial-number nvidia-serial-number
 ```

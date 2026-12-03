@@ -2,33 +2,48 @@
 
 ToR switch/router provides network conectivity for management and access to the lab devices. All non test traffic goes through this device.
 
+[Howto upgrade](https://www.arista.com/en/um-eos/eos-standard-upgrades-and-downgrades#prepare_the_switch_for_ssu)
+
 ## HW spec
 
 - Part Number: Arista DCS-7280TR-48C6-R
 - Hardware version: 11.04
-- Software image version: 4.22.3M
+- Software image version: 4.32.0F
 
 ```bash
 tor>show vers
 Arista DCS-7280TR-48C6-R
-Hardware version:    11.04
-Serial number:       SSJ18302393
-System MAC address:  2899.3a9c.3965
+Hardware version: 11.04
+Serial number: SSJ18302393
+Hardware MAC address: 2899.3a9c.3965
+System MAC address: 2899.3a9c.3965
 
-Software image version: 4.22.3M
-Architecture:           i686
-Internal build version: 4.22.3M-14418192.4223M
-Internal build ID:      a077fcd6-7c48-4b5d-9d76-bd5f7a250bd5
+Software image version: 4.32.0F
+Architecture: i686
+Internal build version: 4.32.0F-36401836.4320F
+Internal build ID: 6217eea5-c8bc-4ca0-a5d9-7f4c1d4f8e78
+Image format version: 3.0
+Image optimization: Sand-4GB
 
-Uptime:                 16 weeks, 2 days, 6 hours and 37 minutes
-Total memory:           8104364 kB
-Free memory:            6384448 kB
+Uptime: 1 week, 5 days, 6 hours and 33 minutes
+Total memory: 8051592 kB
+Free memory: 5897932 kB
 ```
 
 ## Management
 
 - serial port
 - 1G ethernet management port
+
+## Docs
+
+[Data Sheet](https://www.arista.com/assets/data/pdf/Datasheets/7280R-DataSheet.pdf)
+
+## Pictures
+
+![front](front.png)
+
+![back](back.png)
 
 ## gNMI
 
@@ -38,15 +53,25 @@ configure
 management api gnmi
    transport grpc openmgmt
       port 5900
+   provider eos-native
 ```
 
 and
 
 ```bash
-tor#show management api gnmi
-Enabled:            Yes
-Server:             running on port 5900, in default VRF
-SSL Profile:        none
+tor>show management api gnmi
+Octa: enabled
+
+Transport: openmgmt
+Enabled: yes
+Server: running on port 5900, in default VRF
+SSL profile: none
+QoS DSCP: none
+Authorization required: no
+Accounting requests: no
+Notification timestamp: last change time
+Listen addresses: ::
+Authentication username priority: x509-spiffe, metadata, x509-common-name
 ```
 
 test
@@ -100,12 +125,76 @@ root@dh1:~# docker run --network host --rm ghcr.io/openconfig/gnmic get --log --
 ]
 ```
 
-## Docs
+eos_native test
 
-[Data Sheet](https://www.arista.com/assets/data/pdf/Datasheets/7280R-DataSheet.pdf)
-
-## Pictures
-
-![front](front.png)
-
-![back](back.png)
+```bash
+root@mgmt:~# docker run --network host --rm ghcr.io/openconfig/gnmic get --log --username arista --password arista --insecure --address 172.22.0.5 --port 5900 --path 'eos_native:/Kernel/proc/cpu/utilization/total'
+2024/06/26 19:36:02.049760 [gnmic] version=0.37.0, commit=05a3e785, date=2024-05-13T23:27:31Z, gitURL=https://github.com/openconfig/gnmic, docs=https://gnmic.openconfig.net
+2024/06/26 19:36:02.049805 [gnmic] using config file ""
+2024/06/26 19:36:02.050010 [gnmic] sending gNMI GetRequest: prefix='<nil>', path='[origin:"eos_native"  elem:{name:"Kernel"}  elem:{name:"proc"}  elem:{name:"cpu"}  elem:{name:"utilization"}  elem:{name:"total"}]', type='ALL', encoding='JSON', models='[]', extension='[]' to 172.22.0.5
+2024/06/26 19:36:02.050421 [gnmic] creating gRPC client for target "172.22.0.5"
+[
+  {
+    "source": "172.22.0.5",
+    "timestamp": 1719430186814981271,
+    "time": "2024-06-26T19:29:46.814981271Z",
+    "prefix": "eos_native:Kernel/proc/cpu/utilization/total",
+    "updates": [
+      {
+        "Path": "idle",
+        "values": {
+          "idle": 624983782
+        }
+      },
+      {
+        "Path": "irq",
+        "values": {
+          "irq": 917291
+        }
+      },
+      {
+        "Path": "softirq",
+        "values": {
+          "softirq": 644250
+        }
+      },
+      {
+        "Path": "system",
+        "values": {
+          "system": 4889905
+        }
+      },
+      {
+        "Path": "util",
+        "values": {
+          "util": 4
+        }
+      },
+      {
+        "Path": "name",
+        "values": {
+          "name": "total"
+        }
+      },
+      {
+        "Path": "nice",
+        "values": {
+          "nice": 268
+        }
+      },
+      {
+        "Path": "iowait",
+        "values": {
+          "iowait": 397063
+        }
+      },
+      {
+        "Path": "user",
+        "values": {
+          "user": 28358125
+        }
+      }
+    ]
+  }
+]
+```
