@@ -5,9 +5,61 @@
   hosts: all
   gather_facts: false
   tasks:
-    - name: Set the system time
-      ansible.builtin.command: "date -s '{{ now() }}'"
-      changed_when: false
+    - name: Sync all clocks
+      ansible.builtin.shell: "date -s '{{ now() }}'"
+
+- name:
+  hosts: switches
+  gather_facts: false
+  tasks:
+    - name: Run show version on remote devices
+      #become: yes
+      arista.eos.eos_command:
+        commands:
+          - show version
+          - show interfaces
+          #- show running-config
+
+    # TODO: send lab/hardware/A100G/arista.config to the switch
+    # TODO: send lab/hardware/ToR/arista.config to the switch
+
+    #- name: load config file onto an Arista switch
+    #  become: yes
+    #  arista.eos.eos_config:
+    #    backup: true
+    #    src: ../hardware/{{ inventory_hostname }}/arista.config
+
+- name:
+  hosts: hostbmcs
+  become: yes
+  tasks:
+    - name: Get Firmware Inventory
+      community.general.redfish_info:
+        category: Update
+        command: GetFirmwareInventory
+        baseuri: "{{ ansible_host }}"
+        username: "{{ ansible_user | default(ansible_env.USER) }}"
+        password: "{{ ansible_password }}"
+      register: result
+
+    - name: Debug print first firmware entry version
+      ansible.builtin.debug: var=result.redfish_facts.firmware.entries[0].Version
+
+    - name: Get BIOS attributes
+      community.general.redfish_info:
+        category: Systems
+        command: GetBiosAttributes
+        baseuri: "{{ ansible_host }}"
+        username: "{{ ansible_user | default(ansible_env.USER) }}"
+        password: "{{ ansible_password }}"
+      register: result
+
+    - name: Debug print bios serial number
+      ansible.builtin.debug: msg={{ result.redfish_facts.bios_attribute.entries[0][1].SerialNumber | default(result.redfish_facts.bios_attribute.entries[0][1].SystemServiceTag) }}
+
+    # TODO: configre BIOS to be always on ( see lab/hardware/dh123) and any virtualization or hyper threading settings we might need
+
+    # TODO: consider flushing OS image (we use ubuntu currently) on the Host x86 servers, since we do it manually will now
 
     # TODO: Consider automating the OS image flushing process for Host x86 servers (currently done manually).
 
